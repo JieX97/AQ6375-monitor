@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+
+# PyInstaller / build
+build/
+dist/
+*.spec.bak
+
+# Local runtime data (user-specific; do not commit)
+aq6375_settings.json
+snapshots/
+instrument_files/
+*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

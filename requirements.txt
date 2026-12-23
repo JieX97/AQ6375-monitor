@@ -1,0 +1,5 @@
+pyvisa>=1.14
+pyvisa-py>=0.7
+numpy>=1.24
+matplotlib>=3.7
+Pillow>=10
