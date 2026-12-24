@@ -35,12 +35,15 @@ Yokogawa AQ6375 实时光谱监测窗口（免费方案：Python + pyvisa-py + t
     支持窗函数/去趋势/横纵轴/频率显示范围调整，并可导出 snapshots/analysis/fft_*.csv + .png；
   * [多通道 FFT 对比] FFT 页勾选 TRA~TRG（可多选）后随每帧自动叠加多通道 FFT（只读查询各轨迹，不改 ACTive/属性），
     “抓取并对比”立即重读；图例/读数逐通道显示属性与最强峰；导出 snapshots/analysis/fft_multi_*.csv（长表）+ .png；
+  * [FFT 随快照同步存储] 保存快照（手动 Ctrl+S / 自动保存）时若勾选了 FFT 分析：在光谱数据同一文件夹、同一主干同步写
+    <主干>_FFT.csv + <主干>_FFT.png（勾选“启用实时 FFT”时，针对所保存的那一帧）；若还勾选了多通道“对比通道”，
+    再加 <主干>_FFT_多通道.csv + <主干>_FFT_多通道.png（长表 + 叠加图）；参数取保存时 FFT 页当前设置，结果记入 <主干>.json 的 fft 字段；
   * [第二梯队] 峰值居中/自动跟踪：一键把峰值波长设为中心，或开启每次扫描后自动居中跟踪；
   * [第 14 项] 批量扫描：按条件列表自动循环「改中心/跨度/分辨率/灵敏度/点数 → 扫描 → 保存 CSV/PNG/JSON」，
     支持重复次数、停止、汇总 CSV（snapshots/batch_时间/）；
   * [第 15 项] 仪器文件管理：浏览 AQ6375 内部内存（INT）或 USB（EXT）里的文件，按扩展名筛选、多选/全部下载
     到 instrument_files/INT（或 EXT）/（读取 :MMEMory:CATalog? 与 :MMEMory:DATA?，单文件上限约 1 MB）；
-  * [第 16 项] 自动仪器屏幕截图：每次保存数据（手动/自动/批量/温控）时自动截取 AQ6375 屏幕，存成同目录 `<数据文件名>_仪器屏幕.bmp/.png` 并在数据同名 JSON 的 instrument_screen 字段记录结果；不再单独操作；
+  * [第 16 项] 自动仪器屏幕截图：每次保存数据（手动/自动/批量/温控）时自动截取 AQ6375 屏幕，存成同目录 `<数据文件名>_仪器屏幕.png`（只存这一张 PNG，不再另存 BMP），并在数据同名 JSON 的 instrument_screen 字段记录结果；不再单独操作；
   * [第 17 项] 马弗炉程序联动（“温控”标签页）：炉子没有通信接口时，照说明书只填数字（每行 温度 时间，即 CTC 程序 SP/T 顺序）推算各段时刻，
     到保温段中点（可取点位置可调）自动做一次单次扫描并保存 CSV/PNG/JSON 到 snapshots/temp_时间/，
     另存程序段.csv、采集记录.csv，可勾选要采集的段、定时/立即对齐启动、随时停止；
@@ -1823,9 +1826,10 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
 【单次扫描（F5）】立即在同一连接里执行一次扫描并刷新（FIX 轨迹不会扫描，只给提示）。
 【保存快照（Ctrl+S）】把当前屏幕上的光谱另存为 snapshots\aq6375_日期_时间_轨迹.csv（原始 nm/dBm 数据）、同名 .png（当前显示样子）和同名 .json（元数据+备注），并往 snapshots\测量日志.csv 追加一行。若在右侧“文件名”框填了名字，则改用该名字（见下）。
   · 保存反馈：成功后窗口上方居中弹出绿色提示卡“✓ 快照已保存：文件名”（含三件套、备注、保存位置、时刻，3 秒后自动消失，点击可关闭），同时“保存快照”按钮变绿显示“✓ 已保存” 1.6 秒；失败弹红色提示卡+按钮变红，无数据弹琥珀色提示；状态栏同步绿色✓/红色✗消息。
-  · 自动仪器屏幕：保存数据后自动排队截取仪器屏幕并写同目录 <文件名>_仪器屏幕.bmp/.png；截取完成后再次弹出绿色提示卡“✓ 快照与仪器屏幕已全部保存”，并回填 JSON 的 instrument_screen；失败则弹琥珀色提示“数据已保存，但仪器屏幕截取失败”，不影响 CSV/PNG/JSON。
+  · 自动仪器屏幕：保存数据后自动排队截取仪器屏幕，只在同目录写一张 <文件名>_仪器屏幕.png（不再另存 BMP）；截取完成后再次弹出绿色提示卡“✓ 快照与仪器屏幕已全部保存”，并回填 JSON 的 instrument_screen；失败则弹琥珀色提示“数据已保存，但仪器屏幕截取失败”，不影响 CSV/PNG/JSON。
+  · FFT 同步存储：若“FFT”页勾选了“启用实时 FFT”（默认勾选）或勾选了“对比通道”，保存时会把当前保存这一帧的 FFT 结果一起写入同一文件夹、同一主干：<主干>_FFT.csv（列同独立导出：frequency_1_per_nm、period_nm、opd_um、amplitude_mW、amplitude_dBm、relative_dB）+ <主干>_FFT.png（按当前窗函数/去趋势/横纵轴/动态范围/频率范围/峰值标注绘制）；若还勾选了“对比通道”，再加 <主干>_FFT_多通道.csv（长表：每通道每频点一行）+ <主干>_FFT_多通道.png（叠加曲线+图例）。两者都没勾选时只存光谱三件套；FFT 失败不影响光谱保存，JSON 与提示里会记录原因。详见第六节“快照同步存储”。
   · 防连点误存：同一帧 + 同一文件名 + 同一备注 在 1.5 秒内反复点击只保存一次，之后快速点击只弹蓝色“↺ 这一帧刚刚已保存（未重复生成文件）”，并顺延冷却；要再存一份请停 1.5 秒后再点，或换一帧/改文件名/改备注。这样不用担心“以为没响应点很多次”造成大量重复文件。
-【文件名】保存快照按钮右边的输入框，自定义手动快照（Ctrl+S / 保存快照按钮）的 CSV/PNG/JSON 文件名（三个文件共用同一主干、扩展名不同）。留空 = 自动 aq6375_日期_时间_轨迹。
+【文件名】保存快照按钮右边的输入框，自定义手动快照（Ctrl+S / 保存快照按钮）的主文件名（光谱 CSV/PNG/JSON、随存的 FFT 与仪器屏幕文件都共用同一主干，只是后缀不同）。留空 = 自动 aq6375_日期_时间_轨迹。
   · 直接写想要的名称即可（中文、空格均可），如“样品A_450C” → snapshots\样品A_450C.csv/.png/.json；不用写扩展名，误粘贴 .csv/.png/.json 会自动去掉。
   · 占位符（可混用）：{time} 或 {时间} = 保存时刻 20261222_223815；{date} 或 {日期} = 20261222；{trace} 或 {轨迹} = 当前轨迹名（如 TRA）；{seq} = 帧序号。例：样品A_{time} → 样品A_20261222_223815.csv。
   · 自动清理：Windows 非法字符 < > : " / \ | ? * 与控制字符替换为 _；去首尾空格和末尾的点；误用保留名（CON、NUL、COM1…）前自动加 _；超 120 字符截断。
@@ -1893,8 +1897,8 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
   · 纵轴选 W 时，A−B 差值曲线（dB 单位）会暂时隐藏（dB 与线性 W 不同轴）。
 【纵轴量程（仪器主刻度 Y1）】参考电平(dBm)、dB/格、参考位置（从底部起算的格数，通常 0~8）；点“应用 Y 轴到仪器”写入 :DISPlay:TRACe:Y1:RLEVel/PDIV/RPOSition 并回读。绘图纵轴严格按参考电平±格数×dB/格 显示，和仪器面板刻度一致；连接时自动读取填入。
 【叠加对比轨迹】勾选 TRA~TRG 任意其它轨迹即叠加到主图（不同颜色，图例标注 [属性]）；程序每帧后读取这些轨迹的 X/Y（FIX 轨迹也能读其冻结数据）。主轨迹本身不会被重复叠加。
-【自动保存】勾选后按“每隔 N 秒”或“每 N 次扫描”自动保存到 snapshots\auto\（同样 CSV+PNG+JSON 三件套）并写日志。只在有新数据的扫描帧触发（FIX 冻结帧不算）；时间模式从开启或上一保存时刻计时。
-【快照备注 / 元数据】输入框里的文字会写入每次保存的同名 .json 的 note 字段（不会写进 CSV 数据列）。JSON 还包含：保存时间、类型(手动/自动)、仪器型号/序列号/IP/端口、中心/跨度/分辨率/灵敏度/点数、轨迹与属性、起止波长与点数、峰值波长/功率、积分总功率、保存时的显示单位与平滑/差值设置、仪器标记、线标记 L1/L2 与缩放、Y 轴参数、三个文件名。
+【自动保存】勾选后按“每隔 N 秒”或“每 N 次扫描”自动保存到 snapshots\auto\（同样 CSV+PNG+JSON 三件套，勾选 FFT 时同样随存 FFT 数据/图与仪器屏幕 PNG）并写日志。只在有新数据的扫描帧触发（FIX 冻结帧不算）；时间模式从开启或上一保存时刻计时。
+【快照备注 / 元数据】输入框里的文字会写入每次保存的同名 .json 的 note 字段（不会写进 CSV 数据列）。JSON 还包含：保存时间、类型(手动/自动)、仪器型号/序列号/IP/端口、中心/跨度/分辨率/灵敏度/点数、轨迹与属性、起止波长与点数、峰值波长/功率、积分总功率、保存时的显示单位与平滑/差值设置、仪器标记、线标记 L1/L2 与缩放、Y 轴参数、三个文件名、fft（随快照保存的 FFT 参数/文件/最强峰；未勾选 FFT 时为 {"enabled": false}）、instrument_screen（自动截屏结果，回填仪器屏幕 PNG 文件名）。
 【保存位置（数据根目录）】默认 = 程序所在目录，输出结构为 <根目录>\snapshots\...（手动/自动/批量/温控/分析/稳定性/截图/测量日志）与 <根目录>\instrument_files\INT|EXT\（仪器文件下载）。修改方式：
   · 工具栏“保存位置…”或本区“浏览…”：弹出文件夹选择框（可在对话框里新建文件夹）；
   · 或在本区输入框直接填/粘贴路径后按回车或点“应用路径”（支持相对路径，按程序目录解析；带引号也可）；
@@ -1915,16 +1919,23 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
 
 六、“FFT”标签页（实时分析光谱 FFT）
 ------------------------------------
-【用途】把光谱看成随波长变化的“信号”，用 FFT 找出其中周期性/准周期的结构：如标准具/FP 腔的等间隔纹波、双缝/多峰干涉条纹、模式拍频等。每收到一帧新扫描就自动重算，实现实时观察；纯电脑端计算，不改仪器状态与保存的原始数据。
-【启用实时 FFT】默认勾选：每个新扫描帧（实时、单次、批量每组、温控采集帧）都会重算一次当前主轨迹的 FFT 并刷新读数与曲线窗口；FIX 冻结帧只对其冻结数据算一次。取消勾选则暂停自动更新（已算结果保留，改动参数或打开窗口仍会按当前帧手动重算一次）。
+【用途】把光谱看成随波长变化的“信号”，用 FFT 找出其中周期性/准周期的结构：如标准具/FP 腔的等间隔纹波、双缝/多峰干涉条纹、模式拍频等。每收到一帧新扫描就自动重算，实现实时观察；纯电脑端计算，不改仪器状态与保存的原始数据（保存快照时可把 FFT 结果一并写入快照同目录，见下方“快照同步存储”）。
+【启用实时 FFT】默认勾选：每个新扫描帧（实时、单次、批量每组、温控采集帧）都会重算一次当前主轨迹的 FFT 并刷新读数与曲线窗口；FIX 冻结帧只对其冻结数据算一次。取消勾选则暂停自动更新（已算结果保留，改动参数或打开窗口仍会按当前帧手动重算一次）。勾选时保存快照（手动 Ctrl+S / 自动保存）会把所保存那一帧的 FFT 同步存成 <主干>_FFT.csv + <主干>_FFT.png。
 【FFT 曲线窗口】打开独立深色曲线窗口（960×620，可缩放）；关闭窗口只是隐藏，结果不丢，再次点击按当前帧与当前设置重画。窗口标题显示轨迹[属性]、时刻、点数、Δλ 步长与窗函数；最强 3 个峰自动标注 f 与周期 Δλ。
-【导出 CSV+PNG】把当前 FFT 的全部频点导出到 snapshots\analysis\fft_日期_时间_轨迹.csv（UTF-8-sig，可直接 Excel 打开；列：frequency_1_per_nm、period_nm、opd_um、amplitude_mW、amplitude_dBm、relative_dB）和同名 .png（当前横轴/纵轴/频率范围/峰值标注）；同名自动 _2/_3。成功弹绿色提示卡并显示路径。
+【导出 CSV+PNG】把当前 FFT 的全部频点单独导出到 snapshots\analysis\fft_日期_时间_轨迹.csv（UTF-8-sig，可直接 Excel 打开；列：frequency_1_per_nm、period_nm、opd_um、amplitude_mW、amplitude_dBm、relative_dB）和同名 .png（当前横轴/纵轴/频率范围/峰值标注）；同名自动 _2/_3。成功弹绿色提示卡并显示路径。注意：保存快照时若勾选了 FFT，程序会自动在快照同目录随存同样的 FFT 数据与图（<主干>_FFT.csv/.png），不需要再点这个按钮；此按钮用于随时单独导出当前/最新一次 FFT 结果。
+【快照同步存储（随光谱一起保存）】保存快照（Ctrl+S / 保存快照按钮 / 自动保存）且满足以下任一条件时，除光谱 CSV/PNG/JSON 与仪器屏幕 PNG 外，还会在同一文件夹、同一主干同步写入 FFT 文件（重名时整个主干自动加 _2/_3，不会覆盖旧文件）：
+  · 勾选“启用实时 FFT” → `<主干>_FFT.csv`（全部频点：frequency_1_per_nm, period_nm, opd_um, amplitude_mW, amplitude_dBm, relative_dB）+ `<主干>_FFT.png`（按当前窗函数/去趋势/横纵轴/动态范围/频率范围/峰值标注绘制）；
+  · 还勾选了“对比通道”（TRA~TRG 任一或多个）→ 额外 `<主干>_FFT_多通道.csv`（长表：trace, attr, time, n, dx_nm, lambda0_nm, frequency_1_per_nm, period_nm, opd_um, amplitude_mW, amplitude_dBm, relative_dB）+ `<主干>_FFT_多通道.png`（叠加曲线+图例）；某通道无数据时只写有效通道并在 JSON 标出失败通道，不影响其它通道；
+  · 只勾选“对比通道”而未勾选“启用实时 FFT” → 只写多通道两份文件；两者都没勾选 → 只保存普通光谱三件套（JSON 的 fft 字段为 {"enabled": false}）。
+  · FFT 永远按“正在保存的这一帧”重新计算（不会把界面上残留的上一帧/旧结果写进去），参数取保存时 FFT 页当前设置；FFT 失败不影响光谱数据保存，状态栏/提示卡显示“⚠ FFT 失败：…”，原因记入 JSON 的 fft 字段。
+
 【多通道 FFT 对比】勾选“对比通道”中的 TRA~TRG（可多选）后：
   · 随帧叠加（实时）：每来一帧新光谱，程序只读查询各勾选通道当前数据（:TRACe:Y? / :TRACe:X? TRx，不切 ACTive、不改属性），分别按当前窗函数/去趋势算 FFT，并在同一张 FFT 窗口里按通道固定颜色叠加显示；读数区变为逐通道对比（属性、点数、Δλ、λ0、前 3 个最强峰）；图例显示通道[属性]与最强峰 f/Δλ。
   · 抓取并对比：立即重读已勾选通道的当前数据并重算叠加（不依赖是否开着实时）。
   · 通道属性为 FIX 时读到的是冻结旧数据（读数区标“FIX 冻结旧数据”，图例标 [FIX]）；WRITE 通道随仪器扫描更新。若某通道无数据会单独报错，不影响其它通道。
   · 多个通道波长网格/跨度不同也能叠加：横轴用空间频率 f 或周期 Δλ（各自按自身 Δλ 计算）；自动频率上限取各通道 Nyquist/光学分辨率限制的最小值。纵轴“相对峰值 dB”以各通道自身最强峰为 0 dB，便于比形态/周期。
-【导出对比 CSV+PNG】把多通道叠加结果导出到 snapshots\analysis\fft_multi_日期_时间.csv（长表：trace, attr, time, n, dx_nm, lambda0_nm, frequency_1_per_nm, period_nm, opd_um, amplitude_mW, amplitude_dBm, relative_dB）和同名 .png（叠加曲线+图例）；重名自动 _2/_3。
+  · 勾选了任意“对比通道”时，保存快照（手动/自动）还会把多通道叠加结果随存到快照同目录：<主干>_FFT_多通道.csv + <主干>_FFT_多通道.png。
+【导出对比 CSV+PNG】把多通道叠加结果单独导出到 snapshots\analysis\fft_multi_日期_时间.csv（长表：trace, attr, time, n, dx_nm, lambda0_nm, frequency_1_per_nm, period_nm, opd_um, amplitude_mW, amplitude_dBm, relative_dB）和同名 .png（叠加曲线+图例）；重名自动 _2/_3。保存快照时若已勾选对比通道，程序会自动随存多通道文件到快照同目录，无需再点此按钮。
 【计算步骤】固定使用原始数据 x=波长 nm、y=dBm（不受“显示”页单位换算影响）：
   1. 线性功率 P(mW)=10^(dBm/10)；≤-200 dBm 的 -210 无效点按 0 处理；
   2. 去趋势：去均值（默认，减平均线性功率）/ 线性去趋势（再减最小二乘直线，抑制整体倾斜与宽峰包络造成的低频残留）/ 不去除；
@@ -1942,7 +1953,7 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
   · 波长步长按平均 Δλ=(λ末-λ首)/(N-1) 计算；若仪器波长网格不均匀读数区会给出 ⚠ 警告。
   · 频率分辨率受总跨度限制（Δf=1/跨度）：要分开两个相近频率的峰需频差 ≥ Δf；增大跨度可提高频率分辨率。
   · 点数太少（<16）或有效点不足（<8）时会显示失败原因；-210 无效点按 0 处理可能带来边缘截断，可加窗减轻。
-  · 批量扫描、温控联动运行期间仍可用它实时观察；FFT 只读当前主帧（多通道对比只读查询勾选轨迹的当前数据），不触发扫描、不改属性、不影响保存与自动截图。
+  · 批量扫描、温控联动运行期间仍可用它实时观察；FFT 只读当前主帧（多通道对比只读查询勾选轨迹的当前数据），不触发扫描、不改属性；除保存快照时按勾选情况把 FFT 数据/图写入快照同目录外，不影响保存与自动截图。
 
 七、“稳定性”标签页
 ------------------------------------
@@ -1973,18 +1984,18 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
   · 批量使用当前激活轨迹和它的属性（须为 WRITE）；不修改轨迹属性；批量结束时仪器保留最后一组的测量条件，且保持暂停状态（需实时监测请再按空格）；不会自动恢复批量前的条件。
   · 批量期间不触发“自动保存”和“稳定性记录”（避免重复/污染数据）；普通单帧的叠加轨迹会正常刷新；每组新帧会更新界面的测量条件行和中心输入框。
   · 单组保存失败（如磁盘/权限）只提示并继续；单组扫描失败记入汇总“备注”后继续下一组；若遇到连接断开/超时则结束批量并提示原因，程序随后自动重连。
-  · 输出（每组数据 + 自动仪器屏幕）：CSV 两列 wavelength_nm,power_dbm（原始 nm/dBm）；PNG 曲线图；JSON 含批次号、设定条件与实际回读条件、轨迹属性、峰值、积分总功率、扫描耗时、文件名、instrument_screen 自动截屏结果；同目录另有 <同主干>_仪器屏幕.bmp + .png（随每组自动截取，每组约多 1~1.5 s）。
+  · 输出（每组数据 + 自动仪器屏幕）：CSV 两列 wavelength_nm,power_dbm（原始 nm/dBm）；PNG 曲线图；JSON 含批次号、设定条件与实际回读条件、轨迹属性、峰值、积分总功率、扫描耗时、文件名、instrument_screen 自动截屏结果；同目录另有 <同主干>_仪器屏幕.png（只此一张 PNG，随每组自动截取，每组约多 1~1.5 s）。
   · 汇总表 汇总.csv 每完成一组追加一行（utf-8-sig，可直接 Excel 打开）：序号、标签、轨迹、属性、中心/跨度/分辨率/灵敏度/点数（设定与实际）、起始/终止波长、数据点数、峰值功率/波长、积分总功率、扫描耗时、完成时间、CSV/PNG/JSON 文件名、备注（失败原因）。
 
 九、“文件”标签页（第 15 项：仪器内存 / USB 文件管理）
 ------------------------------------
-【自动仪器屏幕截图（第 16 项，已并入每次保存，不再单独操作）】每次保存数据时自动截取 AQ6375 仪器自身的屏幕画面（仪器面板实际显示：顶部日期时间、软键菜单、坐标/刻度、轨迹曲线、标记等，与电脑端绘图互补），存成与数据同名的 `<数据文件名>_仪器屏幕.bmp`（仪器原始 8 位调色板 BMP，约 56 KB）和 `<数据文件名>_仪器屏幕.png`（电脑 Pillow 无损转换），放在数据所在同一文件夹；并在数据同名 .json 的 instrument_screen 字段记录结果、文件名、截取时刻与失败原因。工具栏/界面上不再单独列“截取仪器屏幕”按钮。
-  · 触发范围：手动保存快照（Ctrl+S）、自动保存（snapshots\auto\）、批量扫描每组（batch_...\）、温控联动每个采集点（temp_...\）。保存数据成功后才截取；截取失败不会影响 CSV/PNG/JSON 数据，只在同名 JSON 和提示里记录失败原因。
-  · 命名示例：手动快照 `样品A_450C.csv` → 同目录 `样品A_450C_仪器屏幕.bmp` + `样品A_450C_仪器屏幕.png`；批量 `001_标签_TRA.csv` → `001_标签_TRA_仪器屏幕.bmp/.png`；温控 `001_段2_保温_450C.csv` → `001_段2_保温_450C_仪器屏幕.bmp/.png`；自动快照同理。若文件已存在自动加 `_2`。
-  · 流程：① :MMEMory:STORe:GRAPhics COLor,BMP,"AQSHOT_时间戳",INT（文件名不要带 .BMP，仪器会自动追加；实测带 .BMP 会变成 .BMP.BMP）。② 轮询 :MMEMory:CATalog? 等文件出现（最多 8 s）。③ :MMEMory:DATA? 用 IEEE 定长块读取原始 BMP。④ 写本地 BMP + 转 PNG；⑤ :MMEMory:DELete 删除仪器上的临时 AQSHOT 文件并复查目录。
+【自动仪器屏幕截图（第 16 项，已并入每次保存，不再单独操作）】每次保存数据时自动截取 AQ6375 仪器自身的屏幕画面（仪器面板实际显示：顶部日期时间、软键菜单、坐标/刻度、轨迹曲线、标记等，与电脑端绘图互补），用 Pillow 把仪器输出的 BMP 转成一张 `<数据文件名>_仪器屏幕.png`（无损 PNG，只保存这一张图，不再同时保留 BMP；若电脑缺 Pillow 或转换失败才退回只存原始 `<数据文件名>_仪器屏幕.bmp` 一张），放在数据所在同一文件夹；并在数据同名 .json 的 instrument_screen 字段记录结果、文件名、截取时刻与失败原因。工具栏/界面上不再单独列“截取仪器屏幕”按钮。
+  · 触发范围：手动保存快照（Ctrl+S）、自动保存（snapshots\auto\）、批量扫描每组（batch_...\）、温控联动每个采集点（temp_...\）。每次保存只取一次仪器屏幕、只写一张图；保存数据成功后才截取；截取失败不会影响 CSV/PNG/JSON 数据，只在同名 JSON 和提示里记录失败原因。
+  · 命名示例：手动快照 `样品A_450C.csv` → 同目录 `样品A_450C_仪器屏幕.png`；批量 `001_标签_TRA.csv` → `001_标签_TRA_仪器屏幕.png`；温控 `001_段2_保温_450C.csv` → `001_段2_保温_450C_仪器屏幕.png`；自动快照同理。若同名 PNG 已存在自动加 `_2`。
+  · 流程：① :MMEMory:STORe:GRAPhics COLor,BMP,"AQSHOT_时间戳",INT（文件名不要带 .BMP，仪器会自动追加；实测带 .BMP 会变成 .BMP.BMP）。② 轮询 :MMEMory:CATalog? 等文件出现（最多 8 s）。③ :MMEMory:DATA? 用 IEEE 定长块读取原始 BMP 数据。④ 在内存中把 BMP 转成 PNG 并只写这一张 PNG；⑤ :MMEMory:DELete 删除仪器上的临时 AQSHOT 文件并复查目录。
   · 时机：手动/自动/温控在界面保存数据后向后台排队截屏（若正在实时扫描，会等当前/下一帧扫描结束后执行，通常约 1 秒完成）；保存完成的提示卡先显示“仪器屏幕自动截取中…”，完成后会再显示“✓ 快照与仪器屏幕已全部保存”并回填 JSON（失败则弹琥珀/红色说明）。批量每组扫描完成后在后台同步截屏（进度阶段显示“截取屏幕”，每组约增加 1~1.5 s）。
-  · JSON 的 instrument_screen 字段：status = pending（截取中）/ saved（已保存）/ failed（失败）；ok；bmp/png 文件名；captured_at 截取时刻；error/warn（失败或 PNG 转换警告）；note 说明。若截屏尚未完成就关闭程序，该字段可能停留在 pending，但已保存的数据文件不受影响。
-  · 限制与现象：截图保存的是仪器当前实际画面（面板正开着菜单就会截到菜单画面）；仪器只支持 BMP/TIFF 屏幕输出，PNG 由电脑转换；若电脑缺 Pillow 则保留 BMP 并写 warn。截图前检查仪器内部存储可用空间（:MMEMory:CATalog? 可用空间单位 KB，低于 256 KB 会跳过并记录失败）。截取期间电脑端界面仍可操作（后台执行）。
+  · JSON 的 instrument_screen 字段：status = pending（截取中）/ saved（已保存）/ failed（失败）；ok；file（实际文件名，正常为 `<主干>_仪器屏幕.png`，无 Pillow 回退时为 `.bmp`）；captured_at 截取时刻；error/warn（失败或 PNG 转换警告）；note 说明。若截屏尚未完成就关闭程序，该字段可能停留在 pending，但已保存的数据文件不受影响。（旧版本保存的 JSON 里可能还有 bmp/png 两个字段。）
+  · 限制与现象：截图保存的是仪器当前实际画面（面板正开着菜单就会截到菜单画面）；仪器只支持 BMP/TIFF 屏幕输出，PNG 由电脑转换；若电脑缺 Pillow 则退回只保留一张 BMP 并写 warn。截图前检查仪器内部存储可用空间（:MMEMory:CATalog? 可用空间单位 KB，低于 256 KB 会跳过并记录失败）。截取期间电脑端界面仍可操作（后台执行）。
 
 【文件管理（第 15 项）】浏览 AQ6375 内部存储器（INT，仪器内部内存）或 USB 存储器（EXT，插在仪器 USB 口的 FAT32 U 盘）里的文件，并把选中的文件批量下载到电脑。只读操作：不删除、不改名、不上传，避免误改仪器上的数据或影响实验。
 【存储器】下拉框切换“内部内存 INT / USB 存储器 EXT”，切换或点“刷新列表”都会读取所选存储器的文件列表。读取流程：:MMEMory:CDRive INTernal|EXTernal 切换 → 查询 :MMEMory:CDRive? 确认 → :MMEMory:CDIRectory? 读目录 → :MMEMory:CATalog? 读列表 → 最后自动切回内部存储器（INT）作为默认当前盘，避免影响其它操作。
@@ -2018,7 +2029,7 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
 【启动时刻 (HH:MM:SS)】炉子实际启动的时间（HH:MM:SS 或 HH:MM）。留空 = 以点“开始联动”的时刻作为炉子启动时刻（适合“先按炉子启动，马上回来点开始联动”，几秒~几十秒的误差相对几十分钟的保温可忽略；要更准就直接填你按下启动键的时刻）。填未来时刻：程序先处于“等待炉子启动时刻”，到点后才开始按计划触发；填今天已过去的时刻：按“已运行时长”计算，若按程序总时长算今天该时刻早已结束，则自动按明天该时刻计划并在界面/日志说明。
 【开始联动】先校验：炉子程序有效、至少勾选 1 段、取点位置 1~99、当前激活轨迹属性不能是 FIX（冻结轨迹不随扫描更新，会被拒绝并提示，请先在工具栏手动设 WRITE）、仪器已连接。通过后创建输出目录 snapshots\temp_日期_时间\，写入 程序段.csv（所有段的起止温度/类型/时长/速率/起止时刻/是否采集/取点时刻）与 采集记录.csv（计划表），并开始计时。若开始实时监测也开着：不会一直暂停；到采集点时会临时暂停实时（避免下一帧提前/延后），触发一次单次扫描并在收到该帧后立刻保存、随后自动恢复实时。若实时本来没开：到点直接请求一次单次扫描。
 【到点触发与保存】判断顺序（GUI 每 80 ms 轮询一次）：到某个采集点的计划时刻 → 检查该点所在程序段是否已结束：未结束（到点或小幅延迟但仍在同一段内）立即触发；已结束则标“跳过：所在段已结束”（例如电脑休眠、联动开始太晚，错过了整段）。触发时记下“实际触发时刻”和“触发偏差”；等待后台线程完成这次扫描（最长 200 s），收到新的扫描帧后保存：
-  · 单点文件（按采集序号命名）：001_段2_保温_450C.csv（两列 wavelength_nm, power_dbm，原始数据）、同名 .png（深色曲线图，标题含序号/段号/类型/设定温度、计划时刻、实际触发时刻与偏差、扫描耗时和峰值）、同名 .json（schema aq6375_monitor.templink/1：炉子程序原文、启动时刻、全部段、该点段号/类型/起止温度/段时长/取点位置/计划分钟/计划时刻/实际触发时刻/偏差/扫描完成时刻、仪器型号/IP/端口、测量条件、轨迹与属性、数据范围、峰值、积分总功率、扫描耗时、三个文件名、instrument_screen 自动截屏结果）；同目录另有 001_段2_保温_450C_仪器屏幕.bmp + .png，保存该点数据时自动截取，完成后回填 JSON 并在温控运行日志追加一行；
+  · 单点文件（按采集序号命名）：001_段2_保温_450C.csv（两列 wavelength_nm, power_dbm，原始数据）、同名 .png（深色曲线图，标题含序号/段号/类型/设定温度、计划时刻、实际触发时刻与偏差、扫描耗时和峰值）、同名 .json（schema aq6375_monitor.templink/1：炉子程序原文、启动时刻、全部段、该点段号/类型/起止温度/段时长/取点位置/计划分钟/计划时刻/实际触发时刻/偏差/扫描完成时刻、仪器型号/IP/端口、测量条件、轨迹与属性、数据范围、峰值、积分总功率、扫描耗时、三个文件名、instrument_screen 自动截屏结果）；同目录另有 001_段2_保温_450C_仪器屏幕.png（只此一张 PNG），保存该点数据时自动截取，完成后回填 JSON 并在温控运行日志追加一行；
   · 采集记录.csv 在开始时预写好每个采集点（序号、段号、类型、设定温度、段起止分钟、取点位置、计划取点分钟、计划时刻），之后每次触发/完成/失败/跳过/停止都会整体刷新状态与结果列（实际触发时刻、扫描完成时刻、触发偏差_s、完成偏差_s、状态、轨迹、属性、实际中心/跨度/分辨率/灵敏度/点数、峰值功率/波长、积分总功率、扫描耗时_s、CSV/PNG/JSON 文件名、备注），可直接 Excel 打开；
   · 同时往 snapshots\测量日志.csv 追加一行（类型为“温控#序号(段N保温450C)”）。
 【进度显示】进度条=已运行时间/程序总时长；状态文本实时显示：已运行 min/总 min、按程序当前处于第几段（类型、起止温度、按线性插值估算的温度，标注“非实测”）、下次采集点的序号/段/设定温度/程序分钟/时钟时刻/倒计时；正在采集时显示“采集中：等待扫描完成”；有完成/失败/跳过时显示“已保存 x/y”。计划表每行显示 #、段、程序段条件、取点min、计划时刻、状态（计划/待执行/采集中/已保存/跳过/失败/已停止/已取消）。
@@ -2038,16 +2049,18 @@ HELP_TEXT = r"""AQ6375 实时光谱监测程序 · 功能说明
 snapshots\aq6375_日期_时间_轨迹.csv    两列原始数据 wavelength_nm, power_dbm（手动 Ctrl+S）
   · 若工具栏“文件名”框填了自定义名称（如 样品A），则为 snapshots\样品A.csv/.png/.json；同名自动加 _2/_3；留空保持上面的自动命名
 snapshots\aq6375_日期_时间_轨迹.png    当前绘图（含标题、峰值标注、图例、标记、线标记、当前单位/平滑/差值；缩放状态也会反映）
-snapshots\aq6375_日期_时间_轨迹.json   元数据+备注+instrument_screen（自动截屏结果；files 字段记录实际三个文件名）
-snapshots\aq6375_日期_时间_轨迹_仪器屏幕.bmp/.png   保存数据时自动截取的仪器屏幕（原件 BMP + 转换 PNG）
-snapshots\auto\...                     自动保存的三件套 + 同名 _仪器屏幕.bmp/.png（文件名加 _2/_3 防重名）
-snapshots\batch_日期_时间\             批量扫描输出目录：001_标签_轨迹.csv/.png/.json + _仪器屏幕.bmp/.png、002_...、汇总.csv
-snapshots\screens\...（旧版手动截图遗留，自动截图不再写这里）   现在每次保存数据会在数据同一文件夹自动生成 <数据文件名>_仪器屏幕.bmp + .png
-snapshots\temp_日期_时间\               温控联动输出目录：001_段2_保温_450C.csv/.png/.json + _仪器屏幕.bmp/.png、002_...、程序段.csv、采集记录.csv
+snapshots\aq6375_日期_时间_轨迹.json   元数据+备注+instrument_screen（自动截屏结果；files 字段记录实际三个文件名）+fft（随快照保存的 FFT 参数/文件/最强峰；未勾选 FFT 时为 {"enabled": false}）
+snapshots\aq6375_日期_时间_轨迹_FFT.csv/.png   勾选“启用实时 FFT”时随快照保存的 FFT 数据（全部频点）与 FFT 图（与光谱同目录同主干）
+snapshots\aq6375_日期_时间_轨迹_FFT_多通道.csv/.png   勾选多通道“对比通道”时随快照保存的长表（每通道每频点一行）与叠加图
+snapshots\aq6375_日期_时间_轨迹_仪器屏幕.png   保存数据时自动截取的仪器屏幕（只存这一张 PNG；无 Pillow 时退回单张 .bmp）
+snapshots\auto\...                     自动保存的三件套 + 同名 _仪器屏幕.png（文件名加 _2/_3 防重名）；勾选 FFT 时同样带 _FFT.csv/.png 与 _FFT_多通道.csv/.png
+snapshots\batch_日期_时间\             批量扫描输出目录：001_标签_轨迹.csv/.png/.json + _仪器屏幕.png、002_...、汇总.csv
+snapshots\screens\...（旧版手动截图遗留，自动截图不再写这里）   现在每次保存数据会在数据同一文件夹自动生成 <数据文件名>_仪器屏幕.png
+snapshots\temp_日期_时间\               温控联动输出目录：001_段2_保温_450C.csv/.png/.json + _仪器屏幕.png、002_...、程序段.csv、采集记录.csv
 snapshots\analysis\analysis_时间_类别.csv   仪器分析结果（类别、时间、轨迹、各字段、原始数值）
 snapshots\analysis\soft_<模式>_时间_轨迹.csv  软件端分析结果（谱宽/总览、峰分析、SMSR；含条件参数与结果，“分析”页“导出 CSV”）
-snapshots\analysis\fft_时间_轨迹.csv/.png   FFT 结果（全部频点：频率、周期、OPD、幅度 mW/dBm、相对峰值 dB）与当前设置的 FFT 曲线图（“FFT”页“导出 CSV+PNG”）
-snapshots\analysis\fft_multi_时间.csv/.png  多通道 FFT 对比：长表（每通道每频点一行，含 trace/attr/time/条件/幅度）+ 叠加曲线图（“FFT”页“导出对比 CSV+PNG”）
+snapshots\analysis\fft_时间_轨迹.csv/.png   FFT 独立导出（全部频点：频率、周期、OPD、幅度 mW/dBm、相对峰值 dB）与当前设置的 FFT 曲线图（“FFT”页“导出 CSV+PNG”）；随快照保存的 FFT 在快照同目录 <主干>_FFT.csv/.png
+snapshots\analysis\fft_multi_时间.csv/.png  多通道 FFT 对比独立导出：长表（每通道每频点一行，含 trace/attr/time/条件/幅度）+ 叠加曲线图（“FFT”页“导出对比 CSV+PNG”）；随快照保存的在 <主干>_FFT_多通道.csv/.png
 snapshots\stability_时间.csv           稳定性时间序列
 snapshots\测量日志.csv                 所有手动/自动快照的汇总：时间、类型、轨迹、属性、起始/终止波长、点数、峰值功率、峰值波长、积分总功率、文件路径
 instrument_files\INT\... / EXT\...     从仪器内部内存 / USB 下载的原始文件（同名自动加 _2/_3）
@@ -2210,7 +2223,7 @@ class AQ6375Worker(threading.Thread):
                                  "files": list(names), "folder": str(folder)}))
 
     def screen_capture(self, out_dir, stem=None, tag=None):
-        """自动随数据保存截取仪器屏幕：写 out_dir\\<stem>.bmp + .png；tag 原样带回界面用于回填 JSON/提示。"""
+        """自动随数据保存截取仪器屏幕：写 out_dir\\<stem>.png（只存一张图）；tag 原样带回界面用于回填 JSON/提示。"""
         self.cmd_q.put(("screen", {"out_dir": str(out_dir), "stem": stem, "tag": tag}))
 
     def stop(self):
@@ -2546,7 +2559,8 @@ class AQ6375Worker(threading.Thread):
         """截取仪器当前屏幕为 BMP（可自动随保存数据执行）：返回 (res, fatal)。
 
         job 为 dict 或 None：
-          · out_dir / stem: 写本地 <out_dir>\<stem>.bmp + 同名 .png（手动/自动/温控随数据保存用，命名与数据同名 + _仪器屏幕）；
+          · out_dir / stem: 写本地 <out_dir>\<stem>.png（只存一张 PNG；Pillow 不可用时退回存原始 .bmp 单文件），
+            用于手动/自动/温控随数据保存，命名与数据同名 + _仪器屏幕；
           · return_bytes=True: 不写本地，只把原始 BMP 字节放 res["bmp_bytes"]（批量在界面线程按最终文件名校验写入）；
           · write_local 默认 = not return_bytes。
         仪器端流程：:MMEMory:STORe:GRAPhics COLor,BMP,"AQSHOT_时间戳",INT（名字不带扩展名）→ 轮询 :MMEMory:CATalog? →
@@ -2560,7 +2574,7 @@ class AQ6375Worker(threading.Thread):
         stem = job.get("stem")
         return_bytes = bool(job.get("return_bytes"))
         write_local = bool(job.get("write_local", not return_bytes))
-        res = {"ok": False, "error": "", "warn": "", "path": "", "bmp": "", "png": "", "json": "",
+        res = {"ok": False, "error": "", "warn": "", "path": "", "file": "", "bmp": "", "png": "", "json": "",
                "size": 0, "time": time.strftime("%H:%M:%S"), "remote": "", "width": 0, "height": 0,
                "auto": bool(stem), "stem": str(stem or ""), "bmp_bytes": None,
                "tag": job.get("tag") if isinstance(job.get("tag"), dict) else {}}
@@ -2623,33 +2637,37 @@ class AQ6375Worker(threading.Thread):
                 out.mkdir(parents=True, exist_ok=True)
                 if stem:
                     sbase = safe_local_filename(str(stem), "screen")
-                    if sbase.lower().endswith((".bmp", ".png")):
+                    if sbase.lower().endswith((".png", ".bmp")):
                         sbase = sbase[:-4]
                     sbase = sbase.rstrip(". ") or "screen"
-                    bmp_path = out / f"{sbase}.bmp"
-                    k2 = 1
-                    while bmp_path.exists():
-                        k2 += 1
-                        bmp_path = out / f"{sbase}_{k2}.bmp"
+                    fbase = sbase
                 else:
-                    bmp_path = out / f"osa_screen_{stamp}.bmp"
-                    k2 = 1
-                    base_bmp = bmp_path
-                    while bmp_path.exists():
-                        k2 += 1
-                        bmp_path = base_bmp.with_name(f"{base_bmp.stem}_{k2}.bmp")
-                png_path = bmp_path.with_suffix(".png")
-                bmp_path.write_bytes(data)
-                res.update({"bmp": bmp_path.name, "path": str(bmp_path)})
+                    fbase = f"osa_screen_{stamp}"
+                # 每次保存只存一张仪器屏幕图（PNG）：不再同时保留 BMP 原件，避免出现两个同名截图文件
+                png_path = out / f"{fbase}.png"
+                k2 = 1
+                while png_path.exists():
+                    k2 += 1
+                    png_path = out / f"{fbase}_{k2}.png"
                 try:
                     from PIL import Image
-                    with Image.open(bmp_path) as im:
+                    import io
+                    with Image.open(io.BytesIO(data)) as im:
                         im.load()
                         w0, h0 = im.size
                         im.save(png_path, format="PNG")
-                    res.update({"width": w0, "height": h0, "png": png_path.name, "path": str(png_path)})
+                    res.update({"width": w0, "height": h0, "file": png_path.name,
+                                "png": png_path.name, "path": str(png_path)})
                 except Exception as e:  # noqa: BLE001
-                    res["warn"] = f"PNG 转换失败，已保留 BMP 原件：{type(e).__name__}: {e}"
+                    # 没有 Pillow / PNG 转换失败：退回保存仪器原始 BMP（仍然只存一个文件）
+                    bmp_path = png_path.with_suffix(".bmp")
+                    k3 = 1
+                    while bmp_path.exists():
+                        k3 += 1
+                        bmp_path = out / f"{png_path.stem}_{k3}.bmp"
+                    bmp_path.write_bytes(data)
+                    res.update({"file": bmp_path.name, "bmp": bmp_path.name, "path": str(bmp_path),
+                                "warn": f"PNG 转换失败，已保留 BMP 原件：{type(e).__name__}: {e}"})
                 res["ok"] = True
             else:
                 res["ok"] = True
@@ -4249,7 +4267,8 @@ class MonitorApp:
             (self.btn_live, "开始/暂停实时刷新（空格）：开启后循环「单次扫描 → 读激活轨迹 → 刷新曲线/叠加/差值/平滑/分析」。"),
             (self.btn_once, "单次扫描（F5）：立即扫描一次并刷新；FIX 轨迹不会扫描。"),
             (self.btn_save, "保存快照（Ctrl+S）：保存 CSV（原始 nm/dBm）+ PNG（当前显示）+ JSON（元数据与备注）到 snapshots\\，并写测量日志；"
-                            "成功弹绿色提示卡+按钮变绿“✓ 已保存”；1.5 秒内同一帧重复点击不会生成重复文件。文件名取右侧“文件名”框，留空自动命名。"),
+                            "若勾选了 FFT 分析，还会在同一文件夹同步保存 FFT 数据/图（<主干>_FFT.csv/.png，多通道对比再带 _FFT_多通道.csv/.png），"
+                            "自动保存同样适用；仪器屏幕随后自动截取为 <主干>_仪器屏幕.png。成功弹绿色提示卡+按钮变绿“✓ 已保存”；1.5 秒内同一帧重复点击不会生成重复文件。文件名取右侧“文件名”框，留空自动命名。"),
             (self.e_fname, "自定义保存文件名（不含扩展名，可留空）：留空 = 自动 aq6375_日期_时间_轨迹；"
                            "可写中文/空格；支持占位符 {time}={日期_时间}、{date}={日期}、{trace}=轨迹、{seq}=帧序号；"
                            "会自动去掉误粘贴的 .csv/.png/.json、替换 Windows 非法字符；同名不覆盖，自动加 _2/_3。只作用于手动保存快照（Ctrl+S）。"),
@@ -4719,15 +4738,17 @@ class MonitorApp:
                                           command=self._on_fft_toggle)
         self.chk_fft_on.pack(side="left")
         self._tip(self.chk_fft_on, "勾选后每收到一帧新光谱（实时/单次/批量/温控采集帧）自动重算当前主轨迹 FFT 并刷新读数与 FFT 窗口；"
-                                   "取消勾选只暂停自动更新，已算结果保留，改动下方参数或点开窗口仍会重算一次。")
+                                   "并且保存快照（手动 Ctrl+S / 自动保存）时会同步存 <主干>_FFT.csv + <主干>_FFT.png 到快照同目录；"
+                                   "取消勾选只暂停自动更新与随存，已算结果保留，改动下方参数或点开窗口仍会重算一次。")
         self.btn_fft_win = ttk.Button(r, text="FFT 曲线窗口", command=self.show_fft_window)
         self.btn_fft_win.pack(side="left", padx=(8, 0))
         self._tip(self.btn_fft_win, "打开/置顶深色 FFT 曲线窗口：显示单边幅度谱并标注最强峰（f、周期）；关闭窗口只是隐藏，"
                                     "再次点击会按当前帧与当前设置重画。")
         self.btn_fft_export = ttk.Button(r, text="导出 CSV+PNG", command=self.fft_export)
         self.btn_fft_export.pack(side="left", padx=(6, 0))
-        self._tip(self.btn_fft_export, "把当前 FFT 全部频点导出到 snapshots\\analysis\\fft_日期_时间_轨迹.csv（UTF-8-sig，可直接 Excel 打开）"
-                                       "和同名 .png（当前横轴/纵轴/范围/峰值标注）；重名自动加 _2/_3。")
+        self._tip(self.btn_fft_export, "把当前 FFT 全部频点单独导出到 snapshots\\analysis\\fft_日期_时间_轨迹.csv（UTF-8-sig，可直接 Excel 打开）"
+                                       "和同名 .png（当前横轴/纵轴/范围/峰值标注）；重名自动加 _2/_3。"
+                                       "保存快照时若勾选“启用实时 FFT”，程序已自动随存 <主干>_FFT.csv/.png 到快照同目录，无需再点此按钮。")
 
         def add_row(label_text):
             row = ttk.Frame(tab)
@@ -4807,7 +4828,8 @@ class MonitorApp:
             cb = ttk.Checkbutton(parent, text=tr, variable=v, command=self._on_fft_multi_change)
             cb.pack(side="left", padx=(0, 4))
             self._tip(cb, f"勾选 {tr} 参与多通道 FFT 对比：勾选后立即读取该轨迹当前数据并计算；"
-                          "之后每来一帧新光谱自动重读各通道并叠加到同一张 FFT 图（FIX 属性读到的是冻结数据）。")
+                          "之后每来一帧新光谱自动重读各通道并叠加到同一张 FFT 图（FIX 属性读到的是冻结数据）；"
+                          "保存快照时会随存 <主干>_FFT_多通道.csv/.png 到快照同目录。")
         r_ftm = ttk.Frame(tab)
         r_ftm.pack(fill="x", pady=(4, 0))
         self.btn_fft_grab = ttk.Button(r_ftm, text="抓取并对比", command=self.fft_multi_grab)
@@ -4816,8 +4838,9 @@ class MonitorApp:
                                      "按当前窗函数/去趋势分别计算 FFT 并叠加显示。")
         self.btn_fft_multi_export = ttk.Button(r_ftm, text="导出对比 CSV+PNG", command=self.fft_multi_export)
         self.btn_fft_multi_export.pack(side="left", padx=(5, 0))
-        self._tip(self.btn_fft_multi_export, "把多通道 FFT 叠加结果导出到 snapshots\\analysis\\fft_multi_日期_时间.csv（长表：每通道每频点一行）"
-                                              "和同名 .png（叠加曲线+图例）；重名自动加 _2/_3。")
+        self._tip(self.btn_fft_multi_export, "把多通道 FFT 叠加结果单独导出到 snapshots\\analysis\\fft_multi_日期_时间.csv（长表：每通道每频点一行）"
+                                              "和同名 .png（叠加曲线+图例）；重名自动加 _2/_3。"
+                                              "保存快照时若已勾选对比通道，程序已自动随存 <主干>_FFT_多通道.csv/.png 到快照同目录。")
         self.lbl_fft_multi = self._mk_label(tab, text="多通道对比：未勾选通道（勾选 TRA~TRG 启用随帧叠加）",
                                        style="Muted.TLabel", wraplength=345, justify="left")
         self.lbl_fft_multi.pack(anchor="w", pady=(4, 0))
@@ -4830,14 +4853,17 @@ class MonitorApp:
         self.txt_fft.pack(fill="both", expand=True, pady=(2, 4))
         self._set_text(self.txt_fft,
                        "启用实时 FFT 后，每收到一帧光谱会自动计算单边幅度谱，并在这里列出最强周期峰。\n"
-                       "点“FFT 曲线窗口”查看曲线；点“导出 CSV+PNG”把当前 FFT 结果存到 snapshots\\analysis\\。\n"
+                       "点“FFT 曲线窗口”查看曲线；点“导出 CSV+PNG”把当前 FFT 结果单独存到 snapshots\\analysis\\。\n"
+                       "保存快照（Ctrl+S / 自动保存）时若勾选了“启用实时 FFT”/“对比通道”，会同步在快照同目录同主干存："
+                       "<主干>_FFT.csv + <主干>_FFT.png（单通道）；多通道再加 <主干>_FFT_多通道.csv + <主干>_FFT_多通道.png。\n"
                        "多通道对比：勾选 TRA~TRG（可多选）后自动叠加各通道 FFT（每帧自动刷新）；"
-                       "点“抓取并对比”立即读取各通道当前数据，点“导出对比 CSV+PNG”保存长表+叠加图。\n"
+                       "点“抓取并对比”立即读取各通道当前数据，点“导出对比 CSV+PNG”单独保存长表+叠加图。\n"
                        "横轴/纵轴/窗函数/去趋势等参数一改立即按当前帧重算。")
 
         ttk.Label(tab, text="原理：P=10^(dBm/10)（-210 dBm 无效点按 0）→ 去趋势 → 乘窗 → FFT；"
                             "单边幅度 A(f)=2|X(f)|/Σw，f=k/(N·Δλ)。周期 Δλ=1/f；等效光程差 OPD=λ0²·f（λ0=跨度中点波长，µm）；"
-                            "若为 FP 标准具纹波：OPD=λ²/Δλ，腔长 L=OPD/(2·n_g)。只做电脑端计算，不改仪器与保存数据。",
+                            "若为 FP 标准具纹波：OPD=λ²/Δλ，腔长 L=OPD/(2·n_g)。只做电脑端计算，不改仪器；"
+                            "保存快照时按勾选情况把 FFT 数据/图随光谱一起存入快照同目录。",
                   style="Muted.TLabel", wraplength=345, justify="left").pack(anchor="w", pady=(2, 0))
 
     # ---- 侧栏 Tab：稳定性 ----
@@ -5794,6 +5820,180 @@ class MonitorApp:
             self._fft_compute(self.frame)
         self.fft_win.show()
 
+    # ---------- FFT 文件输出（独立导出与快照随存共用） ----------
+    @staticmethod
+    def _fft_meta_peaks(res):
+        """FFT 最强峰 → 可写入 JSON 的纯数值列表（None 表示该项无值）。"""
+        out = []
+        for p in (res.get("peaks") or []):
+            row = {}
+            for k in ("freq", "period", "opd_um", "amp_mw", "amp_dbm", "rel_db", "mod_pct"):
+                v = p.get(k)
+                if v is None:
+                    row[k] = None
+                    continue
+                try:
+                    fv = float(v)
+                    row[k] = fv if math.isfinite(fv) else None
+                except Exception:  # noqa: BLE001
+                    row[k] = None
+            out.append(row)
+        return out
+
+    @staticmethod
+    def _write_fft_single_files(res, view, csv_path, png_path) -> int:
+        """写单通道 FFT 文件：CSV（全部频点，UTF-8-sig）+ PNG（按 view 的横纵轴/范围/峰值标注）。返回频点数。"""
+        csv_path, png_path = Path(csv_path), Path(png_path)
+        fr, pe, od = res["freq"], res["period"], res["opd_um"]
+        am, ad, ar = res["amp_mw"], res["amp_dbm"], res["amp_rel_db"]
+        with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+            wr = csv.writer(f)
+            wr.writerow(["frequency_1_per_nm", "period_nm", "opd_um",
+                         "amplitude_mW", "amplitude_dBm", "relative_dB"])
+            for i in range(fr.size):
+                wr.writerow([f"{float(fr[i]):.6f}", f"{float(pe[i]):.6f}", f"{float(od[i]):.4f}",
+                             f"{float(am[i]):.6e}", f"{float(ad[i]):.4f}", f"{float(ar[i]):.4f}"])
+        fig = Figure(figsize=(9.4, 5.6), dpi=120, facecolor=PLOT_BG)
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot(111)
+        render_fft_axes(ax, res, view)
+        fig.subplots_adjust(left=0.10, right=0.975, top=0.90, bottom=0.14)
+        fig.savefig(png_path, dpi=120, facecolor=PLOT_BG)
+        fig.clear()
+        return int(fr.size)
+
+    @staticmethod
+    def _write_fft_multi_csv(items, csv_path) -> int:
+        """写多通道 FFT 对比长表（每通道每频点一行；只写计算成功的通道）。返回数据行数。"""
+        nrows = 0
+        with open(csv_path, "w", newline="", encoding="utf-8-sig") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["trace", "attr", "time", "n", "dx_nm", "lambda0_nm",
+                         "frequency_1_per_nm", "period_nm", "opd_um",
+                         "amplitude_mW", "amplitude_dBm", "relative_dB"])
+            for it in items:
+                res = it.get("res") or {}
+                if not res.get("ok"):
+                    continue
+                tr, attr, tstr = it.get("trace", ""), it.get("attr", ""), res.get("time", "")
+                fr, pe, od = res["freq"], res["period"], res["opd_um"]
+                am, ad, ar = res["amp_mw"], res["amp_dbm"], res["amp_rel_db"]
+                npts = int(res.get("n", 0))
+                dx, lam0 = res["dx_nm"], res["lambda0_nm"]
+                for i in range(fr.size):
+                    wr.writerow([tr, attr, tstr, npts, f"{dx:.6g}", f"{lam0:.4f}",
+                                 f"{float(fr[i]):.6f}", f"{float(pe[i]):.6f}", f"{float(od[i]):.4f}",
+                                 f"{float(am[i]):.6e}", f"{float(ad[i]):.4f}", f"{float(ar[i]):.4f}"])
+                    nrows += 1
+        return nrows
+
+    @classmethod
+    def _write_fft_multi_files(cls, items, view, csv_path, png_path) -> int:
+        """写多通道 FFT 对比文件：长表 CSV + 叠加曲线 PNG。返回 CSV 数据行数。"""
+        csv_path, png_path = Path(csv_path), Path(png_path)
+        nrows = cls._write_fft_multi_csv(items, csv_path)
+        fig = Figure(figsize=(9.4, 5.6), dpi=120, facecolor=PLOT_BG)
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot(111)
+        render_fft_axes_multi(ax, items, view)
+        fig.subplots_adjust(left=0.10, right=0.975, top=0.90, bottom=0.14)
+        fig.savefig(png_path, dpi=120, facecolor=PLOT_BG)
+        fig.clear()
+        return nrows
+
+    def _snapshot_fft_files(self, frame, folder: Path, stem: str):
+        """保存快照时，按当前 FFT 勾选把 FFT 数据与 FFT 图同步存到数据同目录、同主干：
+
+          · “启用实时 FFT”勾选   → <stem>_FFT.csv + <stem>_FFT.png（单通道，当前保存的这一帧）；
+          · 多通道对比勾选了通道 → 再加 <stem>_FFT_多通道.csv + <stem>_FFT_多通道.png（长表 + 叠加图）；
+          · 两者都没勾选          → 返回 None（不生成 FFT 文件）。
+
+        返回写入 <stem>.json 的 fft 元数据（全部为可 JSON 序列化的数值/字符串）。
+        """
+        var_on = bool(getattr(self, "var_fft_on", None) is not None and self.var_fft_on.get())
+        sel = self._selected_fft_traces()
+        if not var_on and not sel:
+            return None
+        seq, tstr, trace, attr, x, y, _el = frame
+        cfg = self._fft_config()
+
+        def _lbl(opts, key):
+            try:
+                return _opt_label(opts, key)
+            except Exception:
+                return str(key)
+
+        info = {
+            "enabled": True,
+            "config": {
+                "window": cfg["window"], "window_label": _lbl(FFT_WINDOW_OPTS, cfg["window"]),
+                "detrend": cfg["detrend"], "detrend_label": _lbl(FFT_DETREND_OPTS, cfg["detrend"]),
+            },
+            "frame": {"seq": seq, "time": tstr, "trace": trace, "attr": attr, "points": len(x)},
+            "single": None,
+            "multi": None,
+        }
+        res = None
+        if var_on or sel:
+            try:
+                res = compute_spectrum_fft(x, y, window=cfg["window"], detrend=cfg["detrend"])
+            except Exception as e:  # noqa: BLE001
+                res = {"ok": False, "error": f"{type(e).__name__}: {e}", "freq": np.array([]),
+                       "peaks": [], "warnings": []}
+            res.update({"seq": seq, "time": tstr, "trace": trace, "attr": attr})
+
+        if var_on:
+            if res is not None and res.get("ok"):
+                try:
+                    view = self._fft_build_view(res, cfg)
+                    csv_p = folder / f"{stem}_FFT.csv"
+                    png_p = folder / f"{stem}_FFT.png"
+                    self._write_fft_single_files(res, view, csv_p, png_p)
+                    info["single"] = {
+                        "ok": True, "csv": csv_p.name, "png": png_p.name,
+                        "n_points": int(res.get("n", 0)), "n_freq": int(res["freq"].size),
+                        "dx_nm": float(res["dx_nm"]), "lambda0_nm": float(res["lambda0_nm"]),
+                        "f_nyquist": float(res["f_nyq"]),
+                        "f_display_min": float(view.get("fmin", 0.0)),
+                        "f_display_max": float(view.get("fmax", 0.0)),
+                        "fmax_auto": bool(view.get("fmax_auto")),
+                        "peaks": self._fft_meta_peaks(res),
+                    }
+                except Exception as e:  # noqa: BLE001
+                    info["single"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            else:
+                info["single"] = {"ok": False, "error": (res or {}).get("error", "FFT 计算失败")}
+
+        if sel:
+            try:
+                items = self._fft_multi_compute(
+                    frame, primary_res=(res if (res is not None and res.get("ok")) else None)) or []
+                view_m = self.fft_multi_view or self._fft_multi_build_view(items, cfg)
+                ok_any = any((it.get("res") or {}).get("ok") for it in items)
+                traces_meta = []
+                for it in items:
+                    r = it.get("res") or {}
+                    row = {"trace": it.get("trace", ""), "attr": it.get("attr", ""), "ok": bool(r.get("ok"))}
+                    if r.get("ok"):
+                        row["n_points"] = int(r.get("n", 0))
+                        row["n_freq"] = int(r["freq"].size) if r.get("freq") is not None else 0
+                        row["time"] = str(r.get("time", ""))
+                        row["peaks"] = self._fft_meta_peaks(r)
+                    else:
+                        row["error"] = str(r.get("error", "") or "无数据")
+                    traces_meta.append(row)
+                if ok_any:
+                    csv_p = folder / f"{stem}_FFT_多通道.csv"
+                    png_p = folder / f"{stem}_FFT_多通道.png"
+                    nrows = self._write_fft_multi_files(items, view_m, csv_p, png_p)
+                    info["multi"] = {"ok": True, "csv": csv_p.name, "png": png_p.name,
+                                     "rows": int(nrows), "channels": list(sel), "traces": traces_meta}
+                else:
+                    info["multi"] = {"ok": False, "error": "所选通道均无可用 FFT 结果", "traces": traces_meta}
+            except Exception as e:  # noqa: BLE001
+                info["multi"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        return info
+
     def fft_export(self):
         """导出当前 FFT 全部频点为 CSV，并保存当前设置的 FFT 曲线 PNG 到 snapshots\\analysis\\。"""
         res = self.fft_res
@@ -5816,26 +6016,11 @@ class MonitorApp:
                 stem = f"{base_stem}_{k}"
             csv_path = ANALYSIS_DIR / f"{stem}.csv"
             png_path = ANALYSIS_DIR / f"{stem}.png"
-            fr, pe, od = res["freq"], res["period"], res["opd_um"]
-            am, ad, ar = res["amp_mw"], res["amp_dbm"], res["amp_rel_db"]
-            with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
-                wr = csv.writer(f)
-                wr.writerow(["frequency_1_per_nm", "period_nm", "opd_um",
-                             "amplitude_mW", "amplitude_dBm", "relative_dB"])
-                for i in range(fr.size):
-                    wr.writerow([f"{float(fr[i]):.6f}", f"{float(pe[i]):.6f}", f"{float(od[i]):.4f}",
-                                 f"{float(am[i]):.6e}", f"{float(ad[i]):.4f}", f"{float(ar[i]):.4f}"])
             cfg = self._fft_config()
             view = self._fft_build_view(res, cfg)
-            fig = Figure(figsize=(9.4, 5.6), dpi=120, facecolor=PLOT_BG)
-            FigureCanvasAgg(fig)
-            ax = fig.add_subplot(111)
-            render_fft_axes(ax, res, view)
-            fig.subplots_adjust(left=0.10, right=0.975, top=0.90, bottom=0.14)
-            fig.savefig(png_path, dpi=120, facecolor=PLOT_BG)
-            fig.clear()
+            nfreq = self._write_fft_single_files(res, view, csv_path, png_path)
             self._set_msg(f"FFT 已导出：{self._saved_path_text(csv_path)} 与同名 .png"
-                          f"（{fr.size} 个频点，CSV 为 UTF-8-sig 可直接 Excel 打开）")
+                          f"（{nfreq} 个频点，CSV 为 UTF-8-sig 可直接 Excel 打开）")
             self._show_toast("✓ FFT 结果已导出",
                              f"CSV：{self._saved_path_text(csv_path)}\nPNG：{self._saved_path_text(png_path)}",
                              kind="ok", ms=2800)
@@ -5863,35 +6048,9 @@ class MonitorApp:
                 stem = f"{base_stem}_{k}"
             csv_path = ANALYSIS_DIR / f"{stem}.csv"
             png_path = ANALYSIS_DIR / f"{stem}.png"
-            nrows = 0
-            with open(csv_path, "w", newline="", encoding="utf-8-sig") as fh:
-                wr = csv.writer(fh)
-                wr.writerow(["trace", "attr", "time", "n", "dx_nm", "lambda0_nm",
-                             "frequency_1_per_nm", "period_nm", "opd_um",
-                             "amplitude_mW", "amplitude_dBm", "relative_dB"])
-                for it in items:
-                    res = it.get("res") or {}
-                    if not res.get("ok"):
-                        continue
-                    tr, attr, tstr = it.get("trace", ""), it.get("attr", ""), res.get("time", "")
-                    fr, pe, od = res["freq"], res["period"], res["opd_um"]
-                    am, ad, ar = res["amp_mw"], res["amp_dbm"], res["amp_rel_db"]
-                    npts = int(res.get("n", 0))
-                    dx, lam0 = res["dx_nm"], res["lambda0_nm"]
-                    for i in range(fr.size):
-                        wr.writerow([tr, attr, tstr, npts, f"{dx:.6g}", f"{lam0:.4f}",
-                                     f"{float(fr[i]):.6f}", f"{float(pe[i]):.6f}", f"{float(od[i]):.4f}",
-                                     f"{float(am[i]):.6e}", f"{float(ad[i]):.4f}", f"{float(ar[i]):.4f}"])
-                        nrows += 1
             cfg = self._fft_config()
             view = self.fft_multi_view or self._fft_multi_build_view(items, cfg)
-            fig = Figure(figsize=(9.4, 5.6), dpi=120, facecolor=PLOT_BG)
-            FigureCanvasAgg(fig)
-            ax = fig.add_subplot(111)
-            render_fft_axes_multi(ax, items, view)
-            fig.subplots_adjust(left=0.10, right=0.975, top=0.90, bottom=0.14)
-            fig.savefig(png_path, dpi=120, facecolor=PLOT_BG)
-            fig.clear()
+            nrows = self._write_fft_multi_files(items, view, csv_path, png_path)
             self._set_msg(f"多通道 FFT 对比已导出：{self._saved_path_text(csv_path)} 与同名 .png（{nrows} 行）")
             self._show_toast("✓ 多通道 FFT 对比已导出",
                              f"CSV：{self._saved_path_text(csv_path)}\nPNG：{self._saved_path_text(png_path)}",
@@ -6854,7 +7013,7 @@ class MonitorApp:
                 f"    峰值 {peak_pw:.3f} dBm @ {peak_wl:.4f} nm · 积分总功率 {tot:.3f} dBm · 耗时 {elapsed:.2f} s",
                 f"    保存：{csv_path.name}" + (f" + {png_name}" if png_name else "")
                 + (f" + {json_name}" if json_name else "")
-                + (f" + 仪器屏幕 {screen_info.get('png') or screen_info.get('bmp')}" if screen_info.get("ok") else
+                + (f" + 仪器屏幕 {self._screen_file_of(screen_info)}" if screen_info.get("ok") else
                    f"（仪器屏幕失败：{screen_info.get('error', '未知')}，数据已保存）"),
             ]
             self.batch_rows.extend(lines)
@@ -7145,13 +7304,20 @@ class MonitorApp:
 
     # ---------- 自动仪器屏幕截图（随每次保存数据自动进行） ----------
     @staticmethod
-    def _screen_info_pending():
-        return {"status": "pending", "ok": None, "bmp": "", "png": "", "captured_at": "",
-                "error": "", "note": "数据已保存；正在自动截取仪器屏幕，完成后回填本字段"}
+    def _screen_file_of(info) -> str:
+        """仪器屏幕结果里的实际文件名（新版为 file；兼容旧的 png/bmp 字段）。"""
+        if not isinstance(info, dict):
+            return ""
+        return str(info.get("file") or info.get("png") or info.get("bmp") or "")
 
     @staticmethod
-    def _screen_info_failed(error="", bmp="", png="", captured_at=""):
-        return {"status": "failed", "ok": False, "bmp": bmp, "png": png,
+    def _screen_info_pending():
+        return {"status": "pending", "ok": None, "file": "", "captured_at": "",
+                "error": "", "note": "数据已保存；正在自动截取仪器屏幕（PNG），完成后回填本字段"}
+
+    @staticmethod
+    def _screen_info_failed(error="", file="", captured_at=""):
+        return {"status": "failed", "ok": False, "file": file,
                 "captured_at": captured_at, "error": str(error or "未知错误"),
                 "note": "保存数据时自动截取仪器屏幕失败；数据 CSV/PNG/JSON 不受影响"}
 
@@ -7161,9 +7327,10 @@ class MonitorApp:
             return cls._screen_info_failed("未收到仪器屏幕结果")
         if not res.get("ok"):
             return cls._screen_info_failed(res.get("error", "未知错误"), captured_at=str(res.get("time", "")))
-        info = {"status": "saved", "ok": True, "bmp": str(res.get("bmp", "")),
-                "png": str(res.get("png", "")), "captured_at": str(res.get("time", "")), "error": "",
-                "note": "保存数据时自动截取仪器屏幕（原始 BMP + 转换 PNG，与数据保存在同一文件夹）"}
+        info = {"status": "saved", "ok": True,
+                "file": str(res.get("file") or res.get("png") or res.get("bmp") or ""),
+                "captured_at": str(res.get("time", "")), "error": "",
+                "note": "保存数据时自动截取仪器屏幕（只存一张 PNG，与数据保存在同一文件夹）"}
         if res.get("warn"):
             info["warn"] = str(res["warn"])
         return info
@@ -7184,7 +7351,7 @@ class MonitorApp:
             return False
 
     def _request_auto_screen(self, folder, data_stem: str, json_path, kind: str, **extra) -> bool:
-        """数据保存后自动排队截取仪器屏幕：写到数据同一文件夹 <数据文件名>_仪器屏幕.bmp/.png，完成后回填 JSON。"""
+        """数据保存后自动排队截取仪器屏幕：写到数据同一文件夹 <数据文件名>_仪器屏幕.png（只存一张图），完成后回填 JSON。"""
         screen_stem = f"{data_stem}_仪器屏幕"
         tag = {"kind": kind, "data_stem": data_stem, "json_path": str(json_path),
                "csv_name": f"{data_stem}.csv", "folder": str(folder)}
@@ -7198,7 +7365,7 @@ class MonitorApp:
             return False
 
     def _save_screen_bytes_from_res(self, res, folder: Path, data_stem: str):
-        """批量：把 worker 同步截取回来的 BMP 字节写到数据同目录，并转换 PNG。"""
+        """批量：把 worker 同步截取回来的仪器屏幕（BMP 字节）转成一张 PNG 写入数据同目录。"""
         if not isinstance(res, dict):
             return self._screen_info_failed("未收到仪器屏幕结果")
         if not res.get("ok"):
@@ -7209,29 +7376,29 @@ class MonitorApp:
         try:
             folder.mkdir(parents=True, exist_ok=True)
             base = f"{safe_local_filename(data_stem, 'data')}_仪器屏幕"
-            bmp_path = folder / f"{base}.bmp"
+            png_path = folder / f"{base}.png"
             k = 1
-            while bmp_path.exists():
+            while png_path.exists():
                 k += 1
-                bmp_path = folder / f"{base}_{k}.bmp"
-            bmp_path.write_bytes(data)
-            png_path = bmp_path.with_suffix(".png")
-            png_name = ""
-            warn = ""
+                png_path = folder / f"{base}_{k}.png"
+            info = {"status": "saved", "ok": True, "file": png_path.name,
+                    "captured_at": str(res.get("time", "")), "error": "",
+                    "note": "保存数据时自动截取仪器屏幕（只存一张 PNG，与数据保存在同一文件夹）"}
             try:
                 from PIL import Image
                 import io
                 with Image.open(io.BytesIO(data)) as im:
                     im.load()
                     im.save(png_path, format="PNG")
-                png_name = png_path.name
             except Exception as e:  # noqa: BLE001
-                warn = f"PNG 转换失败，已保留 BMP 原件：{type(e).__name__}: {e}"
-            info = {"status": "saved", "ok": True, "bmp": bmp_path.name, "png": png_name,
-                    "captured_at": str(res.get("time", "")), "error": "",
-                    "note": "保存数据时自动截取仪器屏幕（原始 BMP + 转换 PNG，与数据保存在同一文件夹）"}
-            if warn:
-                info["warn"] = warn
+                bmp_path = png_path.with_suffix(".bmp")
+                k2 = 1
+                while bmp_path.exists():
+                    k2 += 1
+                    bmp_path = folder / f"{png_path.stem}_{k2}.bmp"
+                bmp_path.write_bytes(data)
+                info.update({"file": bmp_path.name,
+                             "warn": f"PNG 转换失败，已保留 BMP 原件：{type(e).__name__}: {e}"})
             return info
         except Exception as e:  # noqa: BLE001
             return self._screen_info_failed(f"写入仪器屏幕文件失败：{type(e).__name__}: {e}",
@@ -7262,9 +7429,7 @@ class MonitorApp:
         folder_txt = tag.get("folder") or ""
         if kind == "manual":
             if info.get("ok"):
-                bmp = info.get("bmp", "")
-                png = info.get("png", "")
-                screen_txt = f"{bmp} + {png}" if (bmp and png) else (bmp or png)
+                screen_txt = self._screen_file_of(info)
                 self._set_msg(f"✓ 快照与仪器屏幕已保存：{csv_name} + {screen_txt}（JSON 已回填，已写测量日志）")
                 self._show_toast(f"✓ 快照与仪器屏幕已全部保存：{csv_name}",
                                  f"仪器屏幕：{screen_txt}\n位置：{folder_txt} · {info.get('captured_at', '')} · JSON 元数据已回填",
@@ -7277,19 +7442,18 @@ class MonitorApp:
                                  kind="warn", ms=3800)
         elif kind == "auto":
             if info.get("ok"):
-                self._set_msg(f"已自动保存快照与仪器屏幕：{csv_name}（同名 _仪器屏幕.bmp/.png，JSON 已回填）")
+                self._set_msg(f"已自动保存快照与仪器屏幕：{csv_name}（同名 {self._screen_file_of(info)}，JSON 已回填）")
             else:
                 self._set_msg(f"⚠ 已自动保存快照，但仪器屏幕截取失败：{info.get('error', '')}（JSON 已记录）")
         elif kind == "temp":
             seq = tag.get("item_seq", "")
             if info.get("ok"):
-                screen_txt = info.get("png") or info.get("bmp") or ""
+                screen_txt = self._screen_file_of(info)
                 self._temp_log(f"  ↳ #{seq} 仪器屏幕已随数据保存：{screen_txt}（JSON 已回填）")
                 try:
                     item = next((it for it in self.temp_plan if it.get("seq") == seq), None)
                     if item is not None:
-                        item.setdefault("result", {})["screen_bmp"] = info.get("bmp", "")
-                        item["result"]["screen_png"] = info.get("png", "")
+                        item.setdefault("result", {})["screen_file"] = screen_txt
                 except Exception:
                     pass
             else:
@@ -7983,7 +8147,7 @@ class MonitorApp:
         })
         screen_queued = self._request_auto_screen(folder, stem, json_path, "temp", item_seq=item["seq"])
         if screen_queued:
-            item["result"].update({"screen_bmp": "", "screen_png": ""})
+            item["result"].update({"screen_file": ""})
         self._temp_update_tree_row(item)
         self._temp_write_summary()
         try:
@@ -8144,7 +8308,10 @@ class MonitorApp:
         base = make_snapshot_stem(name_pattern or "", trace, seq)
         stem = base
         k = 1
-        while any((folder / f"{stem}.{ext}").exists() for ext in ("csv", "png", "json")):
+        # 主干唯一性：普通三件套与 FFT / 仪器屏幕等随存文件任一已存在就换下一个序号
+        while any((folder / f"{stem}.{ext}").exists() for ext in ("csv", "png", "json")) \
+                or any((folder / f"{stem}{suf}.{ext}").exists()
+                       for suf in ("_FFT", "_FFT_多通道", "_仪器屏幕") for ext in ("csv", "png")):
             k += 1
             stem = f"{base}_{k}"
         csv_path = folder / f"{stem}.csv"
@@ -8156,16 +8323,22 @@ class MonitorApp:
             for a, b in zip(x, y):
                 wr.writerow([f"{a:.6f}", f"{b:.4f}"])
         self.fig.savefig(png_path, dpi=150, facecolor=self.fig.get_facecolor())
+        # FFT 同步随存：勾选了 FFT 分析（实时 FFT / 多通道对比）时，把 FFT 数据与 FFT 图写进同一文件夹、同一主干
+        fft_info = None
+        try:
+            fft_info = self._snapshot_fft_files(frame, folder, stem)
+        except Exception as e:  # noqa: BLE001
+            fft_info = {"enabled": True, "error": f"{type(e).__name__}: {e}"}
         try:
             with open(json_path, "w", encoding="utf-8") as f:
-                json.dump(self._build_snapshot_meta(frame, log_type, csv_path, png_path), f,
+                json.dump(self._build_snapshot_meta(frame, log_type, csv_path, png_path, fft_info=fft_info), f,
                           ensure_ascii=False, indent=2)
         except Exception:
             pass
         self._append_log(log_type, frame, csv_path)
-        return csv_path, png_path, json_path
+        return csv_path, png_path, json_path, fft_info
 
-    def _build_snapshot_meta(self, frame, log_type, csv_path: Path, png_path: Path) -> dict:
+    def _build_snapshot_meta(self, frame, log_type, csv_path: Path, png_path: Path, fft_info=None) -> dict:
         """生成同名 .json 元数据：仪器、测量条件、轨迹属性、显示设置、标记、备注等。"""
         _seq, _tstr, trace, attr, x, y, _elapsed = frame
 
@@ -8251,6 +8424,7 @@ class MonitorApp:
             "y_axis": {k: self.yaxis.get(k) for k in ("ref", "pdiv", "rpos", "div")
                        if isinstance(self.yaxis, dict) and self.yaxis.get("ok")},
             "files": {"csv": csv_path.name, "png": png_path.name, "json": csv_path.with_suffix(".json").name},
+            "fft": (fft_info if isinstance(fft_info, dict) else {"enabled": False}),
         }
 
     def _append_log(self, kind: str, frame, csv_path: Path):
@@ -8383,11 +8557,20 @@ class MonitorApp:
             self._flash_save_button("↺ 刚刚已存", "Warn.TButton", 1400)
             return
         try:
-            csv_path, png_path, json_path = self._write_snapshot(frame, SNAP_DIR, "手动", raw_name)
+            csv_path, png_path, json_path, fft_info = self._write_snapshot(frame, SNAP_DIR, "手动", raw_name)
             self._last_save = {"key": key, "t": time.time(), "file": csv_path.name}
             screen_queued = self._request_auto_screen(csv_path.parent, csv_path.stem, json_path, "manual")
+            fft_single, fft_multi, fft_errors = self._snapshot_fft_summary(fft_info)
+            fft_note = ""
+            if fft_single:
+                fft_note += f"；FFT：{fft_single}"
+            if fft_multi:
+                fft_note += f"；多通道 FFT：{fft_multi}"
+            if fft_errors:
+                fft_note += f"；FFT 失败：{'；'.join(fft_errors)}"
             prefix = "已按自定义文件名保存快照" if raw_name else "已保存快照"
             self._set_msg(f"✓ {prefix}：{self._saved_path_text(csv_path)} + {png_path.name} + {json_path.name}"
+                          + fft_note
                           + (f"（备注：{note}）" if note else "")
                           + ("（仪器屏幕自动截取中…）" if screen_queued else "（仪器屏幕启动失败，详见 JSON）")
                           + "（已写入测量日志）")
@@ -8398,6 +8581,12 @@ class MonitorApp:
             detail = f"{png_path.name} + {json_path.name} 同时保存"
             if note:
                 detail += f" · 备注：{note}"
+            if fft_single:
+                detail += f"\nFFT：{fft_single}"
+            if fft_multi:
+                detail += f"\n多通道 FFT：{fft_multi}"
+            if fft_errors:
+                detail += f"\n⚠ FFT 失败：{'；'.join(fft_errors)}（光谱数据不受影响）"
             detail += (f"\n保存位置：{pos}\n{time.strftime('%H:%M:%S')} · 已写入测量日志 · "
                        + ("仪器屏幕自动截取中…" if screen_queued else "仪器屏幕启动失败")
                        + " · 连续点击不会重复保存")
@@ -8408,9 +8597,33 @@ class MonitorApp:
             self._show_toast("✗ 快照保存失败", f"{type(e).__name__}: {e}\n请检查保存位置/磁盘空间；旧文件未受影响", kind="err", ms=4200)
             self._flash_save_button("✗ 保存失败", "Fail.TButton", 2200)
 
+    @staticmethod
+    def _snapshot_fft_summary(fft_info):
+        """把 _snapshot_fft_files 的元数据整理成 (单通道文件名串, 多通道文件名串, 错误列表)。"""
+        single_txt, multi_txt, errors = "", "", []
+        if not isinstance(fft_info, dict) or not fft_info.get("enabled"):
+            return single_txt, multi_txt, errors
+        if fft_info.get("error"):
+            errors.append(str(fft_info["error"]))
+        for key, label in (("single", ""), ("multi", "多通道 ")):
+            item = fft_info.get(key)
+            if not isinstance(item, dict):
+                continue
+            if item.get("ok"):
+                names = [str(item.get(k, "")) for k in ("csv", "png") if item.get(k)]
+                if names:
+                    txt = " + ".join(names)
+                    if key == "single":
+                        single_txt = txt
+                    else:
+                        multi_txt = txt
+            elif item.get("error"):
+                errors.append(f"{label}{item['error']}")
+        return single_txt, multi_txt, errors
+
     def _auto_save_now(self, frame):
         try:
-            csv_path, _png, json_path = self._write_snapshot(frame, AUTO_DIR, "自动")
+            csv_path, _png, json_path, _fft = self._write_snapshot(frame, AUTO_DIR, "自动")
             self._request_auto_screen(csv_path.parent, csv_path.stem, json_path, "auto")
             return csv_path
         except Exception as e:  # noqa: BLE001

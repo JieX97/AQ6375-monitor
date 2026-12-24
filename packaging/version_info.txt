@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 0, 1, 0),
+    prodvers=(1, 0, 1, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -18,12 +18,12 @@ VSVersionInfo(
           [
             StringStruct("CompanyName", "AQ6375 Monitor Project"),
             StringStruct("FileDescription", "AQ6375 Real-time Spectrum Monitor"),
-            StringStruct("FileVersion", "1.0.0.0"),
+            StringStruct("FileVersion", "1.0.1.0"),
             StringStruct("InternalName", "AQ6375Monitor"),
             StringStruct("LegalCopyright", "MIT License"),
             StringStruct("OriginalFilename", "AQ6375Monitor.exe"),
             StringStruct("ProductName", "AQ6375 Real-time Spectrum Monitor"),
-            StringStruct("ProductVersion", "1.0.0"),
+            StringStruct("ProductVersion", "1.0.1"),
           ],
         )
       ]
